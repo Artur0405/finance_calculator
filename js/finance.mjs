@@ -14,7 +14,7 @@ export function decimal(text, limit = moneyLimit) {
 
 export function calculate(data) {
   const months = Number(data.months);
-  if (!Number.isInteger(months) || months < 1 || months > 600) throw Error('Срок должен составлять от 1 до 600 месяцев.');
+  if (!Number.isInteger(months) || months < 1 || months > 12000) throw Error('Срок должен составлять от 1 до 12 000 месяцев (1000 лет).');
   const amount = decimal(data.amount);
   if (!amount) throw Error('Начальная сумма должна быть больше нуля.');
   const rate = decimal(data.rate, 1000000n);
@@ -28,19 +28,25 @@ export function calculate(data) {
 }
 
 function mortgage(principal, rate, months) {
-  const base = monthsPerRateUnit;
-  const factor = base + rate;
+  // Reduce the monthly growth fraction before raising it to a long term.
+  let divisor = monthsPerRateUnit;
+  let remainder = rate;
+  while (remainder) [divisor, remainder] = [remainder, divisor % remainder];
+  const base = monthsPerRateUnit / divisor;
+  const monthlyRate = rate / divisor;
+  const factor = base + monthlyRate;
   const end = factor ** BigInt(months);
   let term = base ** BigInt(months);
   const denominator = end - term;
-  const payment = rate ? round(principal * rate * end, base * denominator) : round(principal, BigInt(months));
+  const interestDenominator = base * denominator;
+  const payment = rate ? round(principal * monthlyRate * end, interestDenominator) : round(principal, BigInt(months));
   let balance = principal;
   let total = 0n;
   const rows = [];
   for (let month = 1; month <= months; month++) {
     // Round the exact annuity balance at each boundary. A rounded payment fed
     // back into a high-rate recurrence would amplify a one-cent error.
-    const interest = rate ? round(principal * (end - term) * rate, denominator * base) : 0n;
+    const interest = rate ? round(principal * (end - term) * monthlyRate, interestDenominator) : 0n;
     term = term / base * factor;
     const next = rate ? round(principal * (end - term), denominator) : round(principal * BigInt(months - month), BigInt(months));
     const repaid = balance - next;

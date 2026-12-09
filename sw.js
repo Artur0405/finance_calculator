@@ -1,5 +1,5 @@
 const prefix = 'finance-shell-' + self.registration.scope + '-';
-const cacheName = prefix + '1';
+const cacheName = prefix + '2';
 const files = ['./','./index.html','./styles.css','./js/app.mjs','./js/finance.mjs','./js/storage.mjs','./manifest.webmanifest','./icons/180.png','./icons/192.png','./icons/512.png'];
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(prefix) && k !== cacheName).map(k => caches.delete(k)))).then(() => self.clients.claim())));

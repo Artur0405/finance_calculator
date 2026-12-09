@@ -28,7 +28,10 @@ function money(value) {
   const cents = value % 100n;
   return (value / 100n).toLocaleString('ru-RU') + (cents ? ',' + String(cents).padStart(2,'0') : '') + ' ' + symbols[fields.currency.value];
 }
+let page = 0;
+const pageSize = 60;
 function render() {
+  page = 0;
   const deposit = mode === 'deposit';
   $('#options').hidden = !deposit;
   $('#additionBox').hidden = !fields.topup.checked;
@@ -62,7 +65,14 @@ function drawTable() {
   const heading = document.createElement('tr');
   heading.append(...labels.map(text => element('th',text)));
   $('thead').replaceChildren(heading);
-  $('tbody').replaceChildren(...result.rows.map(values => {
+  const first = page * pageSize;
+  const end = Math.min(first + pageSize, result.rows.length);
+  $('#pages').hidden = result.rows.length <= pageSize;
+  $('#prev').disabled = page === 0;
+  $('#next').disabled = end === result.rows.length;
+  $('#range').textContent = (first + 1) + '–' + end + ' из ' + result.rows.length;
+  $('.scroll').scrollTop = 0;
+  $('tbody').replaceChildren(...result.rows.slice(first,end).map(values => {
     const row = document.createElement('tr');
     row.append(...values.map((x,i) => element('td',i ? money(x) : x)));
     return row;
@@ -104,6 +114,8 @@ document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () =
 });
 form.oninput = render;
 form.onsubmit = e => e.preventDefault();
+$('#prev').onclick = () => { page--; drawTable(); };
+$('#next').onclick = () => { page++; drawTable(); };
 $('#schedule').ontoggle = drawTable;
 $('#library').onclick = library;
 $('#back').onclick = () => view(false);

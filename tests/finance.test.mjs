@@ -25,7 +25,7 @@ test('Один месяц, взнос в деньгах и в процентах
   }
 });
 test('Предельные значения и точность при высокой ставке', () => {
-  const data = {...base,amount:'1000000000000000',rate:'10000',months:600};
+  const data = {...base,amount:'1000000000000000',rate:'10000',months:12000};
   for (const currency of ['AMD','USD','EUR']) {
     const result = calculate({...data,currency,mode:'without'});
     assert.equal(result.rows.at(-1)[4],0n);
@@ -33,6 +33,18 @@ test('Предельные значения и точность при высо�
   }
   assert.throws(() => calculate({...data,rate:'10000.01'}));
   assert.throws(() => calculate({...data,amount:'1000000000000000.01'}));
-  assert.throws(() => calculate({...data,months:601}));
+  assert.throws(() => calculate({...data,months:12001}));
   assert.equal(decimal('1 234,56'),123456n);
+});
+test('1000 лет во всех режимах, 1001 год за пределом', () => {
+  for (const mode of ['with','without','deposit']) {
+    const data = {...base, mode, rate:'0', months:12000, down:'20', unit:'%', topup:true};
+    const result = calculate(data);
+    assert.equal(result.rows.length,12000);
+    assert.equal(result.rows.at(-1).at(-1),mode === 'deposit' ? 120100000n : 0n);
+    assert.throws(() => calculate({...data,months:12001}),/12 000/);
+  }
+  // At 1200% annually with monthly reinvestment, the balance doubles monthly.
+  const deposit = calculate({...base,months:12000,rate:'1200',reinvest:true});
+  assert.equal(deposit.main,100000n * 2n ** 12000n);
 });
